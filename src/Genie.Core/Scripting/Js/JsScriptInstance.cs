@@ -57,6 +57,8 @@ internal sealed class JsScriptInstance
     public readonly System.Diagnostics.Stopwatch RunClock = System.Diagnostics.Stopwatch.StartNew();
 
     public bool Paused => !_resume.IsSet;
+    /// <summary>The pause is <see cref="ScriptEngine.HoldRunning"/>'s, not the player's.</summary>
+    internal bool HeldByHost;
     public void Pause()  => _resume.Reset();
     public void Resume() => _resume.Set();
 

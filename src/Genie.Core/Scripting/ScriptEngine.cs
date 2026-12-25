@@ -565,6 +565,12 @@ public sealed class ScriptEngine
     /// seed args, register, and tick.</summary>
     private bool StartInstance(string name, string baseDir, string path, IReadOnlyList<string> args)
     {
+        if (MayStart is { } mayStart && !mayStart())
+        {
+            _echo($"[script] {name} not started: no frontend is attached");
+            return false;
+        }
+
         // .js scripts run on the threaded JavaScript runtime, not the .cmd tick
         // loop. Everything downstream (this method's reload/var seeding) is
         // .cmd-specific, so dispatch before any of it.
@@ -1077,6 +1083,48 @@ public sealed class ScriptEngine
         _js.PauseAll();
         foreach (var inst in _instances) inst.UserPaused = true;
         _echo("[script] all scripts paused");
+    }
+
+    /// <summary>See <see cref="GenieCore.MaySend"/>. While it says no, no script starts.</summary>
+    internal Func<bool>? MayStart { get; set; }
+
+    /// <summary>Pause every running script that isn't already paused, and
+    /// remember which, for <see cref="ReleaseHeld"/>.</summary>
+    internal void HoldRunning()
+    {
+        lock (_exec)
+        {
+            var held = _js.HoldRunning();
+            foreach (var inst in _instances)
+            {
+                if (inst.UserPaused) continue;
+                inst.UserPaused = inst.HeldByHost = true;
+                held++;
+            }
+            if (held > 0) _echo($"[script] {held} running script(s) held");
+        }
+    }
+
+    /// <summary>End a <see cref="HoldRunning"/>. With <paramref name="resume"/> the
+    /// scripts it paused go on; without, they stay paused until the player
+    /// resumes them.</summary>
+    internal void ReleaseHeld(bool resume)
+    {
+        lock (_exec)
+        {
+            var held = _js.ReleaseHeld(resume);
+            foreach (var inst in _instances)
+            {
+                if (!inst.HeldByHost) continue;
+                inst.HeldByHost = false;
+                if (resume) inst.UserPaused = false;
+                held++;
+            }
+            if (held == 0) return;
+            _echo(resume ? $"[script] {held} held script(s) resumed"
+                         : $"[script] {held} script(s) left paused");
+            if (resume) TickCore();
+        }
     }
 
     public void ResumeAll() { lock (_exec) ResumeAllCore(); }

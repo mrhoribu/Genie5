@@ -218,6 +218,24 @@ internal sealed class JsScriptRuntime
         foreach (var i in all) i.Pause();
     }
 
+    /// <summary>Pause what is running; see <see cref="ScriptEngine.HoldRunning"/>.</summary>
+    public int HoldRunning()
+    {
+        List<JsScriptInstance> all;
+        lock (_listGate) all = _instances.Where(i => i.Running && !i.Paused).ToList();
+        foreach (var i in all) { i.HeldByHost = true; i.Pause(); }
+        return all.Count;
+    }
+
+    /// <summary>End the hold; see <see cref="ScriptEngine.ReleaseHeld"/>.</summary>
+    public int ReleaseHeld(bool resume)
+    {
+        List<JsScriptInstance> all;
+        lock (_listGate) all = _instances.Where(i => i.HeldByHost).ToList();
+        foreach (var i in all) { i.HeldByHost = false; if (resume) i.Resume(); }
+        return all.Count;
+    }
+
     public void ResumeAll()
     {
         List<JsScriptInstance> all;

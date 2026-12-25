@@ -151,6 +151,16 @@ public sealed class GameConnection : IAsyncDisposable
         _loop = loop;
     }
 
+    /// <summary>Asked before every command is written: false drops the command.
+    /// The one place all of them pass, whatever sent them (typed, script, trigger,
+    /// queue, walk). Null (the default) sends everything. See
+    /// <see cref="GenieCore.MaySend"/>.</summary>
+    internal Func<bool>? MaySend { get; set; }
+
+    /// <summary>Gets each read as it came off the socket, ahead of the chunks made
+    /// from it. Null (the default) costs nothing.</summary>
+    internal ServerLineTap? ServerLines { get; set; }
+
     // ── Public API ───────────────────────────────────────────────────────────
 
     public async Task ConnectAsync(CancellationToken externalCt = default)
@@ -245,6 +255,22 @@ public sealed class GameConnection : IAsyncDisposable
     /// Automatically appends the newline the game expects.
     /// </summary>
     public async Task SendCommandAsync(string command, CancellationToken ct = default)
+    {
+        if (_writer is null)
+            throw new InvalidOperationException("Not connected.");
+
+        if (MaySend is { } maySend && !maySend())
+        {
+            _log.LogDebug("Held back: {Command}", command);
+            return;
+        }
+
+        await WriteCommandAsync(command, ct);
+    }
+
+    /// <summary>Write a command without asking <see cref="MaySend"/>. Only for
+    /// ending the session.</summary>
+    internal async Task WriteCommandAsync(string command, CancellationToken ct = default)
     {
         if (_writer is null)
             throw new InvalidOperationException("Not connected.");
@@ -506,6 +532,13 @@ public sealed class GameConnection : IAsyncDisposable
 
                 // Stamp activity for the server-activity watchdog.
                 Volatile.Write(ref _lastServerActivityTicks, Environment.TickCount64);
+
+                if (ServerLines is { } tap)
+                {
+                    var read = buffer.AsSpan(0, bytesRead).ToArray();
+                    if (_loop is { } loop) loop.Post(() => tap.OnBytes(read));
+                    else tap.OnBytes(read);
+                }
 
                 int charCount = decoder.GetChars(buffer, 0, bytesRead, chars, 0);
                 pending.Append(chars, 0, charCount);
