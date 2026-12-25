@@ -986,6 +986,10 @@ public class MainWindowViewModel : ReactiveObject, IActivatableViewModel
     /// <see cref="RunStartupConnectAsync"/> after the window is shown.</summary>
     public StartupOptions? Startup { get; }
 
+    /// <summary>Set in <c>--proxy</c>, where this view-model runs with no window
+    /// and an attached frontend takes its place. Null in every normal start.</summary>
+    internal Proxy.ProxyHost? Proxy { get; set; }
+
     /// <summary>Render the main Game window with AvaloniaEdit instead of the
     /// per-line ItemsControl (<c>#config useeditorgamewindow</c>, default off).
     /// Read once from settings.cfg in the constructor — before the dock layout is
@@ -2859,7 +2863,7 @@ public class MainWindowViewModel : ReactiveObject, IActivatableViewModel
             _                => null,
         };
 
-    private static bool IsReservedWindow(string? name)
+    internal static bool IsReservedWindow(string? name)
         => string.IsNullOrWhiteSpace(name) || ReservedWindowNames.Contains(name.Trim());
 
     /// <summary>Add and Remove for Configuration ▸ Layout ▸ Windows (public #500).</summary>
@@ -3035,6 +3039,7 @@ public class MainWindowViewModel : ReactiveObject, IActivatableViewModel
                 return;
             }
             if (change.State is null || DockFactory is not GenieDockFactory factory) return;
+            if (Proxy is not null) return;   // the frontend gets the dialog itself
 
             // Master toggle off: no windows, no choosers. The engine keeps
             // merging, so turning it back on opens every dialog up to date.
@@ -4173,6 +4178,11 @@ public class MainWindowViewModel : ReactiveObject, IActivatableViewModel
     /// stopped before dialing (it has already said why). A failed dial throws.</returns>
     private async Task<bool> ConnectAsync(ConnectionConfig cfg, ConnectionProfile? profile, bool isAutoReconnect = false)
     {
+        if (Proxy is { MayConnect: false })
+        {
+            GameText.AddSystemLine("[connect] not connecting: no frontend is attached.");
+            return false;
+        }
         EnsureCoreBuilt(profile);
         if (_core is null) return false;   // ctor failure (already logged) — nothing to connect
         _macroSeedPending = false;   // this connect's rule load adds the defaults for its profile
@@ -4181,7 +4191,8 @@ public class MainWindowViewModel : ReactiveObject, IActivatableViewModel
         // Auto-reconnect owns its own backoff ladder (ScheduleReconnect), so the
         // core does a SINGLE establish attempt — otherwise GameConnection's
         // internal retry loop would compound with the VM-level one.
-        var coreCfg          = isAutoReconnect ? cfg with { MaxReconnectAttempts = 0 } : cfg;
+        // --proxy never retries by itself: the frontend may be gone by then.
+        var coreCfg          = isAutoReconnect || Proxy is not null ? cfg with { MaxReconnectAttempts = 0 } : cfg;
         // Lich proxy: #config lichserver / lichport, read now so the auto-launch
         // waits where the connect will dial (LastConnectionConfig keeps the
         // unfilled config, so a reconnect reads them afresh).
@@ -4199,7 +4210,7 @@ public class MainWindowViewModel : ReactiveObject, IActivatableViewModel
         // the built-in layout if neither resolves).
         SetProfileLayoutScope(profile);
         RefreshSavedLayoutList();
-        ApplyDefaultLayoutForConnect(profile);
+        if (Proxy is null) ApplyDefaultLayoutForConnect(profile);
 
         // Clear-then-load the rule files ONLY on a character change. The engines
         // persist now (the core isn't rebuilt per connect), so without this a
@@ -4257,7 +4268,9 @@ public class MainWindowViewModel : ReactiveObject, IActivatableViewModel
         else if (coreCfg.Mode == ConnectionMode.LichHeadless)
             GameText.AddSystemLine($"[lich] attaching to the headless Lich at {coreCfg.LichHeadlessHost}:{coreCfg.LichHeadlessPort} (detachable client).");
 
-        await _core.ConnectAsync(coreCfg, reloadRules: reloadRules, clearPerCharacter: charSwitch);
+        Proxy?.OnConnecting();
+        try { await _core.ConnectAsync(coreCfg, reloadRules: reloadRules, clearPerCharacter: charSwitch); }
+        catch { Proxy?.OnConnectFailed(); throw; }
         return true;
     }
 
@@ -4943,7 +4956,8 @@ public class MainWindowViewModel : ReactiveObject, IActivatableViewModel
                 // auto-reconnect (the user is idle/away; no resume-while-away).
                 // Network drops still recover via the bounded ladder. Runs before
                 // the session-ended notice below so ReconnectPending reflects this drop.
-                if (Session.DropWasError && e.Kind is ConnectionEventKind.Disconnected or ConnectionEventKind.Error)
+                // Never in --proxy (docs/POLICY.md §4).
+                if (Proxy is null && Session.DropWasError && e.Kind is ConnectionEventKind.Disconnected or ConnectionEventKind.Error)
                     Session.MaybeArmAutoReconnect();
 
                 // Session has truly ended — a Disconnected with no reconnect armed
@@ -5320,7 +5334,11 @@ public class MainWindowViewModel : ReactiveObject, IActivatableViewModel
         // against the active zone and start an attended walk. UI-thread-bound
         // because it touches the mapper VM + AutoWalk timer state.
         _core.MapperGotoRequested     += args =>
-            Avalonia.Threading.Dispatcher.UIThread.Post(() => Mapper.GotoByName(args));
+            Avalonia.Threading.Dispatcher.UIThread.Post(() =>
+            {
+                if (Proxy is { } proxy) proxy.Goto(args);
+                else Mapper.GotoByName(args);
+            });
 
         // #mapper save/load/clear/zone/color/allowdupes/record (#146) — reset is
         // handled in Core; the rest touch the mapper VM (zone files, canvas
@@ -5402,6 +5420,8 @@ public class MainWindowViewModel : ReactiveObject, IActivatableViewModel
                     _containerNouns[e.TargetId] = e.Title;
             });
 
+        Proxy?.AttachCore(_core);
+
         // Surface timed connect-progress (TLS attempt, per-SGE-step timings,
         // fallback, game-server connect) into the game window so a stall can be
         // pinned to an exact step. Marshalled to the UI thread (fires from the
@@ -5468,6 +5488,34 @@ public class MainWindowViewModel : ReactiveObject, IActivatableViewModel
         {
             ErrorLog.Log("RunStartupConnectAsync", ex);
         }
+    }
+
+    /// <summary>Why <c>--proxy</c> can't log in with these launch flags, or null.
+    /// Asked before anything listens: a frontend should not attach to find out.</summary>
+    internal string? StartupConnectProblem()
+    {
+        if (Startup?.ProxyProblem is { } bad) return bad;
+        if (Startup is null || !Startup.HasConnectIntent)
+            return "--proxy needs --profile=NAME: a profile saved in Genie's Connect dialog, with its password.";
+        var (cfg, profile) = ResolveStartupConfig(Startup);
+        if (cfg is null) return ConnectionStatus;   // ResolveStartupConfig said why there
+        if (cfg.Mode.LogsInWithSge() && cfg.AccountPassword.Length == 0)
+            return $"Profile '{profile?.Name}' has no saved password. Save it in Genie's Connect dialog first.";
+        return null;
+    }
+
+    /// <summary>A line from the frontend attached to <c>--proxy</c>: the command
+    /// line, but not proof that the player typed it.</summary>
+    internal void SubmitFromFrontend(string line) => SendCommand(line, typed: false, FrontendOrigin);
+
+    private const string FrontendOrigin = "line from the attached frontend";
+
+    /// <summary>End everything a closing window would: link, Lich, extensions, engine.</summary>
+    internal async Task CloseSessionForProxyAsync()
+    {
+        await DisconnectAsync();
+        OnMainWindowClosed();
+        if (_core is not null) await _core.DisposeAsync();
     }
 
     /// <summary>
@@ -5658,6 +5706,7 @@ public class MainWindowViewModel : ReactiveObject, IActivatableViewModel
         // Idempotent with DisconnectAsync's StopOwnedLich. Not reached while a
         // reconnect is armed, so a transient drop can reattach.
         Session.StopOwnedLich();
+        Proxy?.OnSessionEnded();
 
         if (!Display.ShowDisconnectPopup) return;
         var body = string.IsNullOrWhiteSpace(reason)
@@ -7165,7 +7214,8 @@ public class MainWindowViewModel : ReactiveObject, IActivatableViewModel
 
     /// <param name="typed">False when a script, trigger, alias or macro wrote
     /// the line into the command bar (<see cref="CommandViewModel.TextFromProgram"/>).</param>
-    private Task SendCommand(string cmd, bool typed = true)
+    /// <param name="origin">What wrote it, when it wasn't typed.</param>
+    private Task SendCommand(string cmd, bool typed = true, string origin = CommandBarOrigin)
     {
         if (string.IsNullOrWhiteSpace(cmd)) return Task.CompletedTask;
 
@@ -7204,7 +7254,7 @@ public class MainWindowViewModel : ReactiveObject, IActivatableViewModel
         // setting that starts a program or sends the login elsewhere (#config).
         // A line a program put in the bar is not typed, Enter or not.
         if (typed) _core!.ProcessInput(cmd, typed: true);
-        else _core!.ProcessInput(cmd, typed: false, origin: CommandBarOrigin);
+        else _core!.ProcessInput(cmd, typed: false, origin: origin);
         return Task.CompletedTask;
     }
 

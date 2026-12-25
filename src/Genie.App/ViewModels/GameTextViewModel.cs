@@ -492,7 +492,13 @@ public class GameTextViewModel : ReactiveObject, Controls.IScrollHoldSink, Contr
     /// game text.
     /// </summary>
     public void AddSystemLine(string text)
-        => AddLine(text, StreamColor.System, echoPreset: EchoKindPresets.ScriptEcho);
+    {
+        AddLine(text, StreamColor.System, echoPreset: EchoKindPresets.ScriptEcho);
+        SystemLineAdded?.Invoke(text);
+    }
+
+    /// <summary>Every <see cref="AddSystemLine"/>, for <c>--proxy</c> to pass on.</summary>
+    internal event Action<string>? SystemLineAdded;
 
     /// <summary>A local echo line coloured by <paramref name="presetId"/>
     /// (<c>inputuser</c> / <c>inputother</c> / <c>scriptecho</c>, public #406).</summary>

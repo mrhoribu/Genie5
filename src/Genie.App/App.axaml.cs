@@ -30,6 +30,13 @@ public class App : Application
             // launcher (e.g. Lich Launcher) can start Genie pre-connected.
             var startup = StartupOptions.Parse(desktop.Args);
 
+            if (startup.IsProxy)
+            {
+                StartProxy(desktop, startup);
+                base.OnFrameworkInitializationCompleted();
+                return;
+            }
+
             // Portable-first storage: if Genie has no data beside the exe nor in
             // the user folder, ask where to create it before anything resolves a
             // data path. The choice is materialized here so the deterministic
@@ -51,6 +58,31 @@ public class App : Application
             desktop.ShutdownMode = ShutdownMode.OnLastWindowClose;
         }
         base.OnFrameworkInitializationCompleted();
+    }
+
+    /// <summary><c>--proxy</c>: no window; the process lives until
+    /// <see cref="Proxy.ProxyHost"/> ends it (shutdown is explicit, set above).</summary>
+    private static void StartProxy(IClassicDesktopStyleApplicationLifetime desktop, StartupOptions startup)
+    {
+        // Nothing can be asked here, and no data means no saved profile either.
+        var hasData = AppPaths.HasData(AppPaths.ResolvePortableRoot(AppContext.BaseDirectory))
+                   || AppPaths.HasData(AppPaths.GetUserDataDirectory(AppName));
+        string? problem = startup.ProxyProblem;
+        if (problem is null && !hasData)
+            problem = "Genie has not been set up yet. Start it once without --proxy and save a profile with its password.";
+
+        if (problem is null)
+        {
+            Controls.EditorFonts.EnsureRegistered();   // #edit still opens the script editor
+            var host = new Proxy.ProxyHost(new MainWindowViewModel(startup), startup.ProxyPort!.Value,
+                                           exit: code => desktop.Shutdown(code), console: Proxy.ProxyConsole.Write);
+            problem = host.Start();
+        }
+        if (problem is null) return;
+
+        Proxy.ProxyConsole.Fail(problem);
+        // Not from inside startup, where the lifetime can't shut down yet.
+        Avalonia.Threading.Dispatcher.UIThread.Post(() => desktop.Shutdown(2));
     }
 
     /// <summary>

@@ -283,6 +283,7 @@ public class GenieDockFactory : Factory
         {
             [nameof(IDockWindow)] = () =>
             {
+                if (_vm.Startup is { IsProxy: true }) return null;   // --proxy opens no window
                 var w = new GenieHostWindow
                 {
                     Background           = new SolidColorBrush(Color.FromRgb(0x1f, 0x1f, 0x1f)),
@@ -578,6 +579,7 @@ public class GenieDockFactory : Factory
         {
             [nameof(IDockWindow)] = () =>
             {
+                if (_vm.Startup is { IsProxy: true }) return null;   // --proxy opens no window
                 var w = new GenieHostWindow
                 {
                     Background            = new SolidColorBrush(Color.FromRgb(0x1f, 0x1f, 0x1f)),

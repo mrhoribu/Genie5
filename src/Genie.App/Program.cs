@@ -39,8 +39,13 @@ internal static class Program
             // The guard goes on once Avalonia has set its dispatcher up;
             // touching Dispatcher.UIThread any earlier would create it
             // before the platform is chosen.
-            BuildAvaloniaApp()
-                .AfterSetup(_ => InstallUiCrashGuard(Avalonia.Threading.Dispatcher.UIThread, new UiCrashGuard()))
+            var app = BuildAvaloniaApp();
+            if (StartupOptions.Parse(args).IsProxy)
+            {
+                Proxy.ProxyConsole.Attach();
+                app = app.With(new MacOSPlatformOptions { ShowInDock = false });
+            }
+            app.AfterSetup(_ => InstallUiCrashGuard(Avalonia.Threading.Dispatcher.UIThread, new UiCrashGuard()))
                 .StartWithClassicDesktopLifetime(args);
         }
         catch (Exception ex)

@@ -31,6 +31,10 @@ namespace Genie.App;
 ///   <c>--port</c> that isn't the instance's game port, such a shortcut is
 ///   refused with a message rather than sending the login to what is most
 ///   likely a headless Lich.</item>
+///   <item><c>--proxy</c> or <c>--proxy=PORT</c>: run without Genie's window and
+///   serve another frontend on 127.0.0.1:PORT (<see cref="DefaultProxyPort"/>).
+///   Not to be confused with <c>--mode=proxy</c>, which says how Genie reaches
+///   the game; the two combine. See <see cref="Proxy.ProxyHost"/>.</item>
 /// </list>
 /// </summary>
 public sealed class StartupOptions
@@ -41,6 +45,19 @@ public sealed class StartupOptions
     public ConnectionMode? Mode    { get; init; }
     /// <summary>The <c>--mode</c> value as typed, for messages that name it.</summary>
     public string?         ModeText { get; init; }
+
+    /// <summary>The port <c>--proxy</c> listens on when none is given. Not 8000,
+    /// which a headless Lich on the same machine usually has.</summary>
+    public const int DefaultProxyPort = 8010;
+
+    /// <summary>The port to serve a frontend on, or null for Genie with its window.</summary>
+    public int? ProxyPort { get; init; }
+
+    /// <summary>What is wrong with the <c>--proxy</c> value, or null.</summary>
+    public string? ProxyProblem { get; init; }
+
+    /// <summary><c>--proxy</c> was given, whether or not its value is usable.</summary>
+    public bool IsProxy => ProxyPort is not null || ProxyProblem is not null;
 
     /// <summary>
     /// True for <c>--mode=proxy</c> / <c>--mode=lichproxy</c>, the spellings that
@@ -65,7 +82,8 @@ public sealed class StartupOptions
     public static StartupOptions Parse(IReadOnlyList<string>? args)
     {
         string? host = null, profile = null, modeRaw = null;
-        int?    port = null;
+        int?    port = null, proxyPort = null;
+        string? proxyProblem = null;
 
         if (args is not null)
         {
@@ -90,6 +108,12 @@ public sealed class StartupOptions
                     case "port":    if (int.TryParse(Value(), out var p)) port = p; break;
                     case "profile": profile = Value(); break;
                     case "mode":    modeRaw = Value(); break;
+                    case "proxy":
+                        var raw = Value();
+                        if (string.IsNullOrWhiteSpace(raw)) proxyPort = DefaultProxyPort;
+                        else if (int.TryParse(raw, out var pp) && pp is > 0 and <= 65535) proxyPort = pp;
+                        else proxyProblem = $"--proxy={raw} is not a port. Use --proxy or --proxy=PORT (1-65535).";
+                        break;
                 }
             }
         }
@@ -100,6 +124,8 @@ public sealed class StartupOptions
             Port    = port,
             Profile = string.IsNullOrWhiteSpace(profile) ? null : profile!.Trim(),
             Mode    = ParseMode(modeRaw),
+            ProxyPort    = proxyPort,
+            ProxyProblem = proxyProblem,
             ModeText = string.IsNullOrWhiteSpace(modeRaw) ? null : modeRaw.Trim(),
         };
     }
