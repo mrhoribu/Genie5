@@ -107,7 +107,7 @@ DR's [Scripting Policy](https://elanthipedia.play.net/Policy:Scripting_policy) i
 
 - ❌ Unattended reconnect — reconnecting a session the player wasn't driving, or auto-resuming scripts or walks across a reconnect (attended, bounded auto-reconnect is allowed; see [docs/POLICY.md](docs/POLICY.md) §1)
 - ❌ Agentive AI mode (AI driving `Commands.ProcessInput` directly)
-- ❌ Headless mode / running without a visible UI
+- ❌ Unattended or daemon mode — sending commands to the game with neither Genie's window nor an attached frontend (`--proxy`) there; see [docs/POLICY.md](docs/POLICY.md) §4
 - ❌ Shipping other players' speech (whisper / talk / thoughts / familiar / tells) to external AI services without per-player consent
 
 Note: anything that constrains how a player runs the client (e.g. the optional auto-walk idle pause) must be **opt-in and off by default**. See [docs/POLICY.md](docs/POLICY.md) for the rationale. If you're not sure whether a feature fits, ask in an issue *before* writing the PR.

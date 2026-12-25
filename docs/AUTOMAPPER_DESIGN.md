@@ -473,7 +473,7 @@ All four phases respect the `policy_compliance_review.md` hard-nevers:
 - ❌ Unattended walking — as shipped, the unfocus pause is an **optional idle pause, off by default**; the attended-mode gates (Esc / typed-command / disconnect cancel, never auto-resume) are the compliance mechanism
 - ❌ Auto-reconnect-and-resume — never resume across disconnects
 - ❌ Overnight chained travel — single trip per Start; no daisy-chained queues
-- ❌ Headless / daemon mode — only fires when App window exists
+- ❌ Unattended / daemon mode — a walk runs only with the App window or an attached `--proxy` frontend, and stops when that frontend leaves
 - ❌ Agentive AI — pathfinder is deterministic; AI not involved
 - ❌ Multi-character orchestration — single-session client
 

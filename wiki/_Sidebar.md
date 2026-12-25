@@ -20,6 +20,7 @@
 - [Alterations](Alterations)
 - [Updating Maps & Scripts](Updating-Maps-and-Scripts)
 - [Lich 5 Integration](Lich-5-Integration)
+- [Playing in Another Frontend](Another-Frontend)
 
 **🏃 Going deeper**
 - [Scripting Reference](Scripting-Reference)
