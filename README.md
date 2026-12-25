@@ -44,6 +44,7 @@ The Genie 4 codebase is WinForms + Windows-only and hasn't kept pace with modern
 | Mapper — click-to-walk, `#goto`/`#go2`, room/zone tags + `#goto @tag`, `$roomid`/`$zoneid`/`$zonename` script vars, zone fingerprinting, Less Obvious Paths, weighted cross-zone travel, map spoiler settings (`#config showmapspoilers` / `avoidmapspoilers`), **Maps ▸ Repair Maps (full re-download)…** | ✅ Working |
 | Session Recorder for raw-XML capture | ✅ Working |
 | Lich 5 headless attach (`ConnectionMode.LichHeadless`) and Lich proxy, Genie 4 style (`ConnectionMode.LichProxy`) | ✅ Working |
+| Backend mode (`Genie5 --backend --profile=NAME`) — play in another frontend: Genie runs scripts, triggers and maps behind e.g. Saga, only while that frontend is attached ([how](https://github.com/GenieClient/Genie5/wiki/Backend-Mode)) | 🧪 New |
 | Dev-replay mode (replay recorded sessions through the engine) | ✅ Working (via Console) |
 | ~~LAMP 2.0 cross-platform updater~~ | ❌ Canceled — superseded by the in-app updater below |
 | In-app updater (Velopack) — Core / Maps / Plugins / Scripts update tabs, per-kind auto-update policies (Update Settings), apply-on-close client updates, Help-menu badge, startup background check | ✅ Working on all three platforms |
@@ -146,7 +147,7 @@ Genie 5 aims to be a good DragonRealms frontend. DR's [Scripting Policy](https:/
 
 - **Auto-reconnect is attendance-gated.** After a drop, Genie retries the connection a bounded number of times — but only if you were actively playing (it's skipped, with a message, when no commands were sent that session), and reconnecting restores only the socket: it never launches anything on its own. `#config reconnect off` disables it entirely.
 - **No agentive AI mode.** AI features (when they ship) are **advisor-only** — they surface suggestions in a panel you read, never drive game commands directly.
-- **No headless mode.** Genie is a UI client, not a background service.
+- **No unattended mode.** Genie plays only in its own window or, with `--backend`, behind another frontend that is attached to it. It is not a background service.
 - **No shipping other players' speech to external services.** No game text goes to any AI service today — the AI pipeline is off in release builds. Before it ships, other players' speech (whisper / talk / thoughts / familiar) will be stripped before anything leaves your machine.
 
 There's also an **optional** idle backstop for click-to-walk / `#goto` travel that can pause a walk after the window has been unfocused for a while. It's **off by default** and fully configurable — purely for users who want it.

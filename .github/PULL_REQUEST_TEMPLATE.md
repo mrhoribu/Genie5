@@ -32,4 +32,4 @@ recording is the easiest path:
 - [ ] **Script parity** — if I touched the `.cmd` engine, existing Genie 4 scripts still work (tested against DR-Genie-Scripts where relevant)
 - [ ] **Map format** — if I touched map I/O, Genie 4 `.xml` zone files still round-trip without loss
 - [ ] **SGE protocol** — if I touched the handshake, I verified against the Genie 4 source / `docs/SGE_PROTOCOL.md`
-- [ ] **DR policy acknowledged** — this change introduces no auto-reconnect, no agentive AI driving commands, no headless mode, and ships no other-player speech off-machine without consent. Anything that constrains how a player runs the client is opt-in and off by default. (See `docs/POLICY.md`.)
+- [ ] **DR policy acknowledged** — this change introduces no auto-reconnect, no agentive AI driving commands, no unattended mode (`docs/POLICY.md` §4), and ships no other-player speech off-machine without consent. Anything that constrains how a player runs the client is opt-in and off by default. (See `docs/POLICY.md`.)

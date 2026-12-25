@@ -727,7 +727,8 @@ Guardrails, not backlog. These stay off the roadmap by policy — see
   bot / multi-box-automation line in DR's scripting policy. Note the split:
   *attended* multi-character support is a planned build (Horizon 4); it's the
   *unattended, unresponsive* orchestration that stays a never.
-- **Headless / daemon mode.**
+- **Unattended / daemon mode** — playing with neither Genie's window nor an
+  attached frontend. (`--backend` is attended: [POLICY.md](POLICY.md) §4.)
 - **AI agentive mode** — an AI pressing verbs autonomously. The hard-never line
   behind the advisor wall.
 

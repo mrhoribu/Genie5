@@ -90,12 +90,35 @@ require focus to function. When enabled, the user clicks Resume to continue.
 This is a convenience, not a compliance requirement — it exists because some
 players asked for it, not because Genie decides how you're allowed to play.
 
-### 4. No headless / daemon mode
+### 4. No unattended or daemon mode
 
-Genie 5 requires an interactive Avalonia window. There is no `--headless`,
-no `--service`, no command-line flag that starts the app without UI. This
-is enforced architecturally — the app's startup path in `Program.cs` only
-constructs an `AppBuilder` configured for desktop runtime.
+Genie never plays without a player's interface attached. That interface is
+Genie's own window or, with `--backend`, another frontend that takes the
+window's place. There is no `--headless` and no `--service`.
+
+`Genie5 --backend` is an **attended backend**, not a background service:
+
+- It does not log in until a frontend attaches.
+- While no frontend is attached, nothing is sent to the game: not by scripts,
+  triggers, queued commands or walks. Scripts and walks stop where they are,
+  and no script can start.
+- If the frontend returns within **30 seconds**, they go on. After that, scripts
+  stay paused, walks are cancelled and queued commands are dropped. Nothing
+  resumes until the player says so.
+- After **10 minutes** without a frontend it quits the game and exits. That
+  `quit` is the one command it sends on its own.
+- It never reconnects by itself; §1's auto-reconnect is off.
+- It listens on this computer only (`127.0.0.1`).
+
+These limits are constants with no setting, flag or script command to change
+them. The send rule is enforced in one place, where a command is written to the
+game socket (`GameConnection.SendCommandAsync` asks `GenieCore.MaySend`), so no
+feature can get around it by accident. The timing is in `BackendAttendance`, and
+`BackendHeadlessTests` covers both.
+
+An attached frontend does not prove that someone is at the keyboard, and neither
+does an open Genie window. Staying responsive is the player's responsibility
+either way.
 
 ### 5. No shipping other players' speech to external services
 

@@ -16,7 +16,7 @@ Genie holds these about *its own* behavior — the client should never act on it
 
 1. **No unattended reconnection.** Auto-reconnect only re-establishes a session *you* were actively driving — it is skipped entirely if you sent no commands since connecting, never fires on a manual disconnect or `quit`, and gives up after a bounded handful of attempts. Reconnecting restores the *connection* only: scripts and walks never auto-resume across it. (An auto-reconnect that resumes a long script after a drop is the classic "playing while away" pattern — that is exactly what the attendance gate and never-resume rule exist to prevent.) Turn it off entirely with `#config reconnect off`.
 2. **No agentive AI.** Any AI features are **advisor-only** — they surface text you read; they never drive game commands. See [AI Advisor](AI-Advisor).
-3. **No headless / daemon mode.** Genie requires its visible window. There is no flag to run it without a UI.
+3. **No unattended or daemon mode.** Genie plays only with an interface attached: its own window or, with `--backend`, [another frontend](Backend-Mode). It doesn't log in before that frontend attaches, sends nothing while it is gone, leaves scripts paused if it is gone for more than 30 seconds, quits the game after 10 minutes, and never reconnects by itself. None of this can be turned off.
 4. **No shipping other players' speech to external services.** If the optional AI ever sends context to an external service, other players' whispers/speech/thoughts/tells are stripped first, and it's opt-in behind a disclosure.
 
 ### Optional: idle pause for auto-walk

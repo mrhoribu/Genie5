@@ -3805,8 +3805,13 @@ public sealed class CommandEngine
 
     // ── Tick ────────────────────────────────────────────────────────────────
 
+    /// <summary>See <see cref="GenieCore.MaySend"/>. While it says no,
+    /// <see cref="Tick"/> takes nothing from the queues.</summary>
+    internal Func<bool>? MaySend { get; set; }
+
     public void Tick(bool inRoundtime = false, bool isWebbed = false, bool isStunned = false)
     {
+        if (MaySend is { } maySend && !maySend()) return;   // both queues wait
         var queued = _commandQueue.Poll(inRoundtime, isWebbed, isStunned);
         if (!string.IsNullOrEmpty(queued)) ProcessInput(queued);
         var ev = _eventQueue.Poll();
