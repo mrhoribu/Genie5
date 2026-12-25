@@ -407,7 +407,7 @@ public partial class MapperViewModel : ReactiveObject
     [Reactive] public string? SelectedZoneFile { get; set; }
 
     /// <summary>Live status from the last load attempt — empty on success.</summary>
-    [Reactive] public string  LoadStatus { get; private set; } = "";
+    [Reactive] public string  LoadStatus { get; internal set; } = "";
 
     /// <summary>Re-scan <see cref="MapsDirectory"/> for *.json zone files.</summary>
     public ReactiveCommand<Unit, Unit> RefreshZonesCommand { get; }

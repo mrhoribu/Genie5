@@ -31,6 +31,10 @@ namespace Genie.App;
 ///   <c>--port</c> that isn't the instance's game port, such a shortcut is
 ///   refused with a message rather than sending the login to what is most
 ///   likely a headless Lich.</item>
+///   <item><c>--backend</c> or <c>--backend=PORT</c>: run without Genie's window and
+///   serve another frontend on 127.0.0.1:PORT (<see cref="DefaultBackendPort"/>).
+///   Not to be confused with <c>--mode=proxy</c>, which says how Genie reaches
+///   the game; the two combine. See <see cref="Backend.BackendHost"/>.</item>
 /// </list>
 /// </summary>
 public sealed class StartupOptions
@@ -41,6 +45,19 @@ public sealed class StartupOptions
     public ConnectionMode? Mode    { get; init; }
     /// <summary>The <c>--mode</c> value as typed, for messages that name it.</summary>
     public string?         ModeText { get; init; }
+
+    /// <summary>The port <c>--backend</c> listens on when none is given. Not 8000,
+    /// which a headless Lich on the same machine usually has.</summary>
+    public const int DefaultBackendPort = 8010;
+
+    /// <summary>The port to serve a frontend on, or null for Genie with its window.</summary>
+    public int? BackendPort { get; init; }
+
+    /// <summary>What is wrong with the <c>--backend</c> value, or null.</summary>
+    public string? BackendProblem { get; init; }
+
+    /// <summary><c>--backend</c> was given, whether or not its value is usable.</summary>
+    public bool IsBackend => BackendPort is not null || BackendProblem is not null;
 
     /// <summary>
     /// True for <c>--mode=proxy</c> / <c>--mode=lichproxy</c>, the spellings that
@@ -65,7 +82,8 @@ public sealed class StartupOptions
     public static StartupOptions Parse(IReadOnlyList<string>? args)
     {
         string? host = null, profile = null, modeRaw = null;
-        int?    port = null;
+        int?    port = null, backendPort = null;
+        string? backendProblem = null;
 
         if (args is not null)
         {
@@ -90,6 +108,12 @@ public sealed class StartupOptions
                     case "port":    if (int.TryParse(Value(), out var p)) port = p; break;
                     case "profile": profile = Value(); break;
                     case "mode":    modeRaw = Value(); break;
+                    case "backend":
+                        var raw = Value();
+                        if (string.IsNullOrWhiteSpace(raw)) backendPort = DefaultBackendPort;
+                        else if (int.TryParse(raw, out var pp) && pp is > 0 and <= 65535) backendPort = pp;
+                        else backendProblem = $"--backend={raw} is not a port. Use --backend or --backend=PORT (1-65535).";
+                        break;
                 }
             }
         }
@@ -100,6 +124,8 @@ public sealed class StartupOptions
             Port    = port,
             Profile = string.IsNullOrWhiteSpace(profile) ? null : profile!.Trim(),
             Mode    = ParseMode(modeRaw),
+            BackendPort    = backendPort,
+            BackendProblem = backendProblem,
             ModeText = string.IsNullOrWhiteSpace(modeRaw) ? null : modeRaw.Trim(),
         };
     }
