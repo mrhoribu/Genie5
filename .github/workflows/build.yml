@@ -124,6 +124,60 @@ jobs:
             exit 1
           fi
 
+      # A build to try, for whoever reviews or tests the change: on the run's
+      # page under Artifacts, for one day. Self-contained, as in a release, but
+      # not signed and not an installer. Not for a release tag, whose builds come
+      # from release.yml. Linux and macOS get a tarball because a plain artifact
+      # loses the executable bit.
+      - name: Publish a test build
+        id: test_build
+        if: ${{ !startsWith(github.ref, 'refs/tags/') }}
+        shell: bash
+        env:
+          LABEL: ${{ github.event.number && format('pr{0}', github.event.number) || github.ref_name }}
+        run: |
+          set -euo pipefail
+          case "$RUNNER_OS-$RUNNER_ARCH" in
+            Windows-X64) rid=win-x64 ;;
+            Linux-X64)   rid=linux-x64 ;;
+            macOS-ARM64) rid=osx-arm64 ;;
+            macOS-X64)   rid=osx-x64 ;;
+            *) echo "::error::No build defined for $RUNNER_OS-$RUNNER_ARCH"; exit 1 ;;
+          esac
+          name="Genie5-${LABEL//[^A-Za-z0-9._-]/-}-$rid"
+          dotnet publish src/Genie.App/Genie.App.csproj -c Release -r "$rid" \
+            --self-contained true \
+            -p:PublishSingleFile=true \
+            -p:IncludeNativeLibrariesForSelfExtract=true \
+            -o "test-build/$name" --nologo -v minimal
+          rm -f "test-build/$name"/*.pdb "test-build/$name"/*.xml
+          if [ "$RUNNER_OS" = "Windows" ]; then
+            { echo "path=test-build/$name"; echo "archive=true"; } >> "$GITHUB_OUTPUT"
+          else
+            tar -C test-build -czf "test-build/$name.tar.gz" "$name"
+            { echo "path=test-build/$name.tar.gz"; echo "archive=false"; } >> "$GITHUB_OUTPUT"
+          fi
+          echo "name=$name" >> "$GITHUB_OUTPUT"
+
+      - name: Upload the test build
+        id: upload_test_build
+        if: ${{ steps.test_build.outcome == 'success' }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ${{ steps.test_build.outputs.name }}
+          path: ${{ steps.test_build.outputs.path }}
+          archive: ${{ steps.test_build.outputs.archive }}
+          retention-days: 1
+          if-no-files-found: error
+
+      - name: Link the test build in the summary
+        if: ${{ steps.upload_test_build.outcome == 'success' }}
+        shell: bash
+        env:
+          NAME: ${{ steps.test_build.outputs.name }}
+          URL: ${{ steps.upload_test_build.outputs.artifact-url }}
+        run: echo "Test build, kept for 1 day, unsigned - [$NAME]($URL)" >> "$GITHUB_STEP_SUMMARY"
+
       # The Profiles/ folder was silently shadowed by an over-broad
       # .gitignore rule for five days before another clone surfaced it.
       # Belt-and-braces: assert the source folders we expect to exist
