@@ -185,6 +185,9 @@ public sealed class ScriptInstance
     /// tick loop skips this instance entirely.</summary>
     public bool UserPaused;
 
+    /// <summary>The pause is <see cref="ScriptEngine.HoldRunning"/>'s, not the player's.</summary>
+    internal bool HeldByHost;
+
     // action triggers — persistent, fire whenever a matching line arrives
     public List<ScriptAction> Actions = new();
     public bool ActionsEnabled = true;

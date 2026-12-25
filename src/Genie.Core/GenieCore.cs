@@ -398,6 +398,59 @@ public sealed class GenieCore : IAsyncDisposable, ICommandHost, Genie.Plugins.IP
     /// <summary>Resolved per-character profile directory chosen at construction time.</summary>
     public string                       ProfileDirectory { get; private set; } = string.Empty;
 
+    // ── Attended proxy (docs/POLICY.md §4) ─────────────────────────────────────
+
+    /// <summary>Whether commands may go to the game now. Set by the host in
+    /// <c>--proxy</c> to "a frontend is attached"; null (Genie with its window)
+    /// always sends. Asked where every command is written to the socket, so no
+    /// script, trigger, queue or walk gets around it. While it says no, the
+    /// <c>#send</c> / <c>#event</c> queues wait and no script can start.</summary>
+    public Func<bool>? MaySend
+    {
+        get => _maySend;
+        set
+        {
+            _maySend = value;
+            Commands.MaySend = value;
+            Scripts.MayStart = value;
+            if (_connection is not null) _connection.MaySend = value;
+        }
+    }
+    private Func<bool>? _maySend;
+
+    /// <summary>Relays the game's lines unchanged (<c>--proxy</c>). Null relays nothing.</summary>
+    public ServerLineTap? ServerLines { get; set; }
+
+    /// <summary>True leaves out the connect-time <c>flags</c> check. Genie hides
+    /// its answer from its own window only, so a proxy's frontend would show it.</summary>
+    public bool SkipFlagsProbe { get; set; }
+
+    /// <summary>Pause the scripts that are running, remembering which, so that
+    /// <see cref="ReleaseHeldScripts"/> resumes those and not one the player had
+    /// already paused.</summary>
+    public void HoldScripts() => RunOnLoop(() => Scripts.HoldRunning());
+
+    /// <summary>End a <see cref="HoldScripts"/>: resume what it paused, or leave
+    /// it paused for the player and drop everything still waiting to be sent.</summary>
+    public void ReleaseHeldScripts(bool resume) => RunOnLoop(() =>
+    {
+        if (!resume)
+        {
+            _commandQueue.Clear();
+            _eventQueue.Clear();
+            Scripts.ClearPendingSends();
+        }
+        Scripts.ReleaseHeld(resume);
+    });
+
+    /// <summary>Send <c>quit</c> even while <see cref="MaySend"/> says no: the
+    /// proxy ending a session nobody came back to.</summary>
+    public async Task QuitAsync()
+    {
+        try { if (_connection is { } c) await c.WriteCommandAsync("quit").ConfigureAwait(false); }
+        catch { /* the link is already gone, which is what quit was for */ }
+    }
+
     // ── UI echo hooks ──────────────────────────────────────────────────────────
 
     /// <summary>
@@ -1050,12 +1103,17 @@ public sealed class GenieCore : IAsyncDisposable, ICommandHost, Genie.Plugins.IP
         // (the host sets these once on the core; the connection is new each time).
         connection.Diag        = _connectionDiag;
         connection.VerboseDiag = _connectionVerboseDiag;
+        connection.MaySend     = _maySend;
+        var serverLines        = ServerLines;
+        serverLines?.Reset();
+        connection.ServerLines = serverLines;
 
         // Wire raw XML → parser (timed as the Parse stage; no-op overhead when
         // the overlay is hidden because Metrics.Enabled is false).
         _parserFeed = rawXml.Subscribe(xml =>
         {
             _feedingServerRead = true;
+            if (serverLines is not null) Guard("relay", () => serverLines.OnChunk(xml));
             try { Guard("parser", () => Metrics.Time(PipelineStage.Parse, () => parser.Feed(xml))); }
             finally { _feedingServerRead = false; }
         });
@@ -1878,7 +1936,7 @@ public sealed class GenieCore : IAsyncDisposable, ICommandHost, Genie.Plugins.IP
     {
         try
         {
-            if (!Config.FlagsCheck || !_flagsProbeEligible) return;
+            if (SkipFlagsProbe || !Config.FlagsCheck || !_flagsProbeEligible) return;
             if (_parser is not { } parser || _connection is not { } connection) return;
             parser.BeginFlagsCaptureWindow();
             await connection.SendCommandAsync("flags").ConfigureAwait(false);
@@ -2607,6 +2665,11 @@ public sealed class GenieCore : IAsyncDisposable, ICommandHost, Genie.Plugins.IP
                 await conn.SendCommandAsync(trimmed, ct);
         }
     }
+
+    /// <summary>Send one line exactly as given, <c>;</c> included: a frontend's
+    /// own protocol lines. Keeps its place among the lines given to
+    /// <see cref="ProcessInput"/>. A no-op while disconnected.</summary>
+    public void SendRawLine(string line) => RunOnLoop(() => _ = _connection?.SendCommandAsync(line));
 
     /// <summary>
     /// Route user input through the full command pipeline:

@@ -15,6 +15,8 @@ public sealed class EventQueue
         }
     }
 
+    public void Clear() { lock (_lock) _events.Clear(); }
+
     public string Poll()
     {
         lock (_lock)
