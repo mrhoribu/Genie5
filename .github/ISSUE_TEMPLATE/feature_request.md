@@ -35,7 +35,7 @@ same thing? Prior art helps us stay compatible and design something familiar.
 
 <!--
 Genie holds a few hard lines (see docs/POLICY.md): no auto-reconnect, no
-agentive AI driving commands, no headless mode, no shipping other players'
+agentive AI driving commands, no unattended mode, no shipping other players'
 speech off-machine without consent. Anything that constrains how a player runs
 the client must be opt-in and off by default.
 

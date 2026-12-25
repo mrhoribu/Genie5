@@ -4,6 +4,8 @@
 
 > Genie 5 is licensed under **GPL-3.0**; Lich 5 is licensed under the **BSD 3-Clause** license. They are separate programs that talk over a local socket.
 
+> Want to play in **another frontend** (such as Saga) and keep your Genie scripts? That is [Backend Mode](Backend-Mode), which needs no Lich and is not one of the Lich modes on this page.
+
 ## Before you start
 
 - **Install Lich 5 and Ruby.** The [Ruby4Lich5](https://github.com/elanthia-online/Ruby4Lich5) installer sets up Ruby and Lich 5 together: `Ruby4Lich5.exe` on Windows 11, or a one-line install script on macOS and Linux. Lich's own [installing and upgrading guide](https://github.com/elanthia-online/lich-5/wiki/Documentation-for-Installing-and-Upgrading-Lich) covers other setups. Either way you end up with a `lich.rbw` and a `ruby` that can run it.

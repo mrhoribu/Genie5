@@ -9,6 +9,7 @@ Last reviewed May 24, 2026.
 | Term | Means | Notes |
 |---|---|---|
 | **App** | `Genie.App` (Avalonia GUI) | What end-users play DR in. The thing that ships. |
+| **Backend mode** | The App started with `--backend` | No window: another frontend attaches and takes its place. Same exe, same features. Not `LichProxy` / `--mode=proxy`, which is how Genie reaches the game through Lich. |
 | **Console** | `TestHarness` (`dotnet run --project tools/Genie.TestHarness`) | Dev-only CLI for parser work, analysis, offline automation. Never ships. |
 
 ## Three states of game data

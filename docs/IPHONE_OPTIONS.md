@@ -40,10 +40,10 @@ open TCP sockets fine; **browsers cannot**, which rules out a pure-web client
 without a server-side bridge (see Option 5).
 
 And one policy constraint that pre-empts a whole class of designs:
-[POLICY.md §4](POLICY.md) commits the project to **no headless / daemon mode** —
-"Genie requires an interactive Avalonia window." Any "run Core as a background
-server, drive it from the phone" design (Options 4 and 5) collides with that
-commitment and would need a maintainer policy decision *before* code, not after.
+[POLICY.md §4](POLICY.md) commits the project to **no unattended or daemon mode**.
+Genie can run behind another frontend (`--backend`), but only one on the same
+computer and only while it is attached. Any "run Core as a background server,
+drive it from the phone" design (Options 4 and 5) collides with that commitment and would need a maintainer policy decision *before* code, not after.
 
 ---
 
@@ -123,10 +123,9 @@ Avalonia.iOS view) rendering the stream and sending commands.
 
 - **Reuse:** high on the Core side; the phone app is a thin renderer.
 - **Cons / blockers:**
-  - **Policy collision.** This is a headless Core running without the
-    interactive Avalonia window that [POLICY.md §4](POLICY.md) explicitly
-    rules out. It also edges toward the "operate a session you're not sitting
-    at" pattern the policy is wary of. **This needs a maintainer policy
+  - **Policy collision.** `--backend` covers a frontend on the same computer;
+    [POLICY.md §4](POLICY.md) rules out one that reaches it over the network. It
+    also edges toward the "operate a session you're not sitting at" pattern the policy is wary of. **This needs a maintainer policy
     decision first** — it is not just an engineering choice.
   - Still needs an always-on host on the LAN (same as Option 1).
 - **Verdict:** technically elegant given the Core split, but currently
@@ -142,7 +141,7 @@ hand-built web UI could render the stream.
 - **Hard blocker:** browsers **cannot open raw TCP** to `play.net`. This
   option *requires* a server-side bridge that terminates the SGE/TCP
   connection and relays over WebSocket — i.e. it inherits **all of Option 4's
-  headless-Core policy problem**, plus a network hop.
+  remote-frontend policy problem**, plus a network hop.
 - **Verdict:** the PWA packaging is attractive, but it doesn't remove the
   server-bridge requirement, so it lands under the same policy gate as
   Option 4. Not viable until that gate is resolved.
@@ -169,7 +168,7 @@ and point an existing iOS MUD/telnet client at it.
 | 1. Remote desktop | none | full (it's Genie) | none | no | ok | Works today |
 | 2. Avalonia.iOS port | large | `Genie.Core` as-is | full touch reflow | **yes** | ok | Distribution (GPL/App Store) is the friction |
 | 3. iPad-first | medium | `Genie.Core` as-is | light reflow | yes | ok | De-risks Option 2 |
-| 4. Core-as-server + phone client | medium | high | thin renderer | yes | **blocked** | Headless Core vs. POLICY §4 |
+| 4. Core-as-server + phone client | medium | high | thin renderer | yes | **blocked** | Remote frontend vs. POLICY §4 |
 | 5. Web / PWA | medium | via server bridge | web UI | PWA | **blocked** | Browser can't do raw TCP → needs the same bridge |
 | 6. Generic MUD client + Lich | low | none | none | no | ok | Loses all Genie features |
 
